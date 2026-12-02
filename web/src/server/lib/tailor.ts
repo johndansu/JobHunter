@@ -25,7 +25,12 @@ export type Evidence = {
 export function evidenceMatrix(req: Requirements | null, cv: CvParse | null, profile: Profile): Evidence[] {
   const cvSkillQuotes = new Map((cv?.skills ?? []).map((s) => [s.skill.toLowerCase(), s.quote]));
   const mine = new Set(profile.skills.map((s) => s.toLowerCase()));
-  const bullets = (cv?.roles ?? []).flatMap((r) => r.bullets.map((b) => ({ b, role: r })));
+  const bullets = (cv?.roles ?? []).flatMap((r) => r.bullets.map((b) => ({ b, role: r as { title: string; employer: string | null } })));
+  // Projects count as proof too, after job bullets: their description lines, then their tools.
+  for (const p of cv?.projects ?? []) {
+    for (const l of p.lines) bullets.push({ b: l, role: { title: `Project: ${p.name}`, employer: null } });
+    if (p.tools.length) bullets.push({ b: `Built with ${p.tools.join(", ")}`, role: { title: `Project: ${p.name}`, employer: null } });
+  }
   const out: Evidence[] = [];
   for (const s of req?.skills ?? []) {
     const k = s.skill.toLowerCase();
@@ -55,6 +60,8 @@ export type CvDoc = {
   summary: string;
   skills: string[];
   experience: { title: string; employer: string | null; start: string | null; end: string | null; bullets: string[] }[];
+  /** Projects from the master CV, most relevant to the job first. Never counted as experience. */
+  projects: { name: string; tools: string[]; lines: string[] }[];
   education: string[];
   languages: string[];
 };
@@ -77,6 +84,10 @@ export function buildCvDoc(cv: CvParse, profile: Profile, req: Requirements | nu
       end: r.end,
       bullets: [...r.bullets].map((b, i) => ({ b, i, s: relevant(b) })).sort((x, y) => y.s - x.s || x.i - y.i).map((x) => x.b),
     })),
+    projects: (cv.projects ?? [])
+      .map((p, i) => ({ p, i, s: relevant([p.name, p.tools.join(", "), ...p.lines].join("\n")) }))
+      .sort((x, y) => y.s - x.s || x.i - y.i)
+      .map(({ p }) => ({ name: p.name, tools: [...p.tools], lines: [...p.lines] })),
     education: cv.education.map((e) => e.text),
     languages: profile.languages.map((l) => `${l.language} (${l.level})`),
   };
@@ -88,11 +99,12 @@ export function buildCvDoc(cv: CvParse, profile: Profile, req: Requirements | nu
  *
  *   Name
  *   Location · email · phone · links
- *   SUMMARY / SKILLS / EXPERIENCE / EDUCATION / LANGUAGES headings
+ *   SUMMARY / SKILLS / EXPERIENCE / PROJECTS / EDUCATION / LANGUAGES headings
  *   Title | Employer | Jan 2022 – Present   (role header)
+ *   Project name | Tool, Tool               (project header)
  *   - bullet
  */
-export const CV_HEADINGS = ["SUMMARY", "SKILLS", "EXPERIENCE", "EDUCATION", "LANGUAGES"] as const;
+export const CV_HEADINGS = ["SUMMARY", "SKILLS", "EXPERIENCE", "PROJECTS", "EDUCATION", "LANGUAGES"] as const;
 
 export function cvDocToText(d: CvDoc): string {
   const out = [d.name, d.contact.join(" · "), "", "SUMMARY", d.summary, "", "SKILLS", d.skills.join(", "), "", "EXPERIENCE"];
@@ -101,6 +113,14 @@ export function cvDocToText(d: CvDoc): string {
     out.push([r.title, r.employer, dates].filter(Boolean).join(" | "));
     for (const b of r.bullets) out.push(`- ${b}`);
     out.push("");
+  }
+  if (d.projects.length) {
+    out.push("PROJECTS");
+    for (const p of d.projects) {
+      out.push(p.tools.length ? `${p.name} | ${p.tools.join(", ")}` : p.name);
+      for (const l of p.lines) out.push(`- ${l}`);
+      out.push("");
+    }
   }
   if (d.education.length) out.push("EDUCATION", ...d.education, "");
   if (d.languages.length) out.push("LANGUAGES", d.languages.join(", "), "");
@@ -111,7 +131,7 @@ const DATE_RANGE = /^(.*?\d{4})\s*[–—-]\s*(.+)$/;
 
 export function parseCvDocText(text: string): CvDoc {
   const lines = text.replace(/\r/g, "").split("\n").map((l) => l.trimEnd());
-  const d: CvDoc = { name: "", contact: [], summary: "", skills: [], experience: [], education: [], languages: [] };
+  const d: CvDoc = { name: "", contact: [], summary: "", skills: [], experience: [], projects: [], education: [], languages: [] };
   let i = 0;
   while (i < lines.length && !lines[i].trim()) i++;
   d.name = (lines[i++] ?? "").trim();
@@ -132,6 +152,12 @@ export function parseCvDocText(text: string): CvDoc {
         const m = parts.length > 1 ? last.match(DATE_RANGE) : null;
         if (m) parts.pop();
         d.experience.push({ title: parts[0] ?? line, employer: parts[1] ?? null, start: m ? m[1].trim() : null, end: m ? m[2].trim() : null, bullets: [] });
+      }
+    } else if (section === "PROJECTS") {
+      if (/^[-•*]\s+/.test(line) && d.projects.length) d.projects.at(-1)!.lines.push(line.replace(/^[-•*]\s+/, ""));
+      else {
+        const [name, ...rest] = line.split(/\s+\|\s+/);
+        d.projects.push({ name: name.trim(), tools: rest.join(", ").split(/\s*,\s*/).filter(Boolean), lines: [] });
       }
     } else if (section === "EDUCATION") d.education.push(line);
     else if (section === "LANGUAGES") d.languages.push(...line.split(/\s*,\s*(?![^()]*\))/).filter(Boolean));
@@ -163,6 +189,14 @@ export function changeLog(doc: CvDoc, cv: CvParse, req: Requirements | null): Ch
     r.bullets.forEach((b, i) => {
       const at = masterBullets.indexOf(norm(b));
       out.push({ text: b, where: `${r.title}${r.employer ? `, ${r.employer}` : ""}`, status: at < 0 ? "edited" : at === i ? "from_cv" : "moved", serves: serves(b) });
+    });
+  }
+  for (const p of doc.projects) {
+    const master = (cv.projects ?? []).find((m) => norm(m.name) === norm(p.name));
+    const masterLines = (master?.lines ?? []).map(norm);
+    p.lines.forEach((l, i) => {
+      const at = masterLines.indexOf(norm(l));
+      out.push({ text: l, where: `Project: ${p.name}`, status: at < 0 ? "edited" : at === i ? "from_cv" : "moved", serves: serves(`${l} ${p.tools.join(", ")}`) });
     });
   }
   return out;

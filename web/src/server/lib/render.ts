@@ -32,6 +32,7 @@ function cvBlocks(d: CvDoc): Block[] {
     const rest = [r.employer, dates].filter(Boolean).join(" | ");
     return [{ t: "role", title: r.title, rest: rest ? ` | ${rest}` : "" }, ...r.bullets.map((x): Block => ({ t: "bullet", text: x })), { t: "gap" }];
   }));
+  section("PROJECTS", d.projects.flatMap((p): Block[] => [{ t: "role", title: p.name, rest: p.tools.length ? ` | ${p.tools.join(", ")}` : "" }, ...p.lines.map((x): Block => ({ t: "bullet", text: x })), { t: "gap" }]));
   section("EDUCATION", d.education.map((e): Block => ({ t: "para", text: e })));
   section("LANGUAGES", d.languages.length ? [{ t: "para", text: d.languages.join(", ") }] : []);
   return b;
@@ -216,7 +217,8 @@ export async function readBackCv(bytes: Uint8Array, format: "pdf" | "docx", doc:
   }
 
   // Sections present and in the right order.
-  const wanted = CV_HEADINGS.filter((h) => (h === "SUMMARY" ? doc.summary : h === "SKILLS" ? doc.skills.length : h === "EXPERIENCE" ? doc.experience.length : h === "EDUCATION" ? doc.education.length : doc.languages.length));
+  const has: Record<(typeof CV_HEADINGS)[number], boolean> = { SUMMARY: !!doc.summary, SKILLS: doc.skills.length > 0, EXPERIENCE: doc.experience.length > 0, PROJECTS: doc.projects.length > 0, EDUCATION: doc.education.length > 0, LANGUAGES: doc.languages.length > 0 };
+  const wanted = CV_HEADINGS.filter((h) => has[h]);
   const at = wanted.map((h) => lines.findIndex((l) => l.toUpperCase() === h));
   const missing = wanted.filter((_, i) => at[i] < 0);
   const ordered = at.every((v, i) => i === 0 || v > at[i - 1]);
@@ -235,10 +237,15 @@ export async function readBackCv(bytes: Uint8Array, format: "pdf" | "docx", doc:
   checks.push(roleIssues.length ? { label: "Job titles, employers and dates read correctly", status: "fail", detail: roleIssues.slice(0, 4).join("; ") } : { label: "Job titles, employers and dates read correctly", status: "pass", detail: `${doc.experience.length} roles` });
 
   const all = flat(text);
-  const lost = doc.experience.flatMap((r) => r.bullets).filter((b) => !all.includes(flat(b)));
+  const lost = [...doc.experience.flatMap((r) => r.bullets), ...doc.projects.flatMap((p) => p.lines)].filter((b) => !all.includes(flat(b)));
+  // Projects: each name and its tools come out, and none is read as a job.
+  if (doc.projects.length) {
+    const missingProjects = doc.projects.filter((p) => !all.includes(flat(p.name)) || p.tools.some((t) => !all.includes(flat(t))));
+    checks.push(missingProjects.length ? { label: "Projects read correctly", status: format === "pdf" && substitutions.length ? "warn" : "fail", detail: `Not found: "${missingProjects[0].name}"` } : { label: "Projects read correctly", status: "pass", detail: `${doc.projects.length} project${doc.projects.length === 1 ? "" : "s"}, kept apart from your jobs` });
+  }
   checks.push(lost.length ? { label: "Every bullet is readable", status: format === "pdf" && substitutions.length ? "warn" : "fail", detail: `Not found: "${lost[0].slice(0, 80)}"` } : { label: "Every bullet is readable", status: "pass" });
 
-  const source = [doc.name, doc.contact.join(" "), ...wanted, doc.summary, doc.skills.join(", "), ...doc.experience.flatMap((r) => [r.title, r.employer ?? "", r.start ?? "", r.end ?? "", ...r.bullets]), ...doc.education, doc.languages.join(", ")].join(" ");
+  const source = [doc.name, doc.contact.join(" "), ...wanted, doc.summary, doc.skills.join(", "), ...doc.experience.flatMap((r) => [r.title, r.employer ?? "", r.start ?? "", r.end ?? "", ...r.bullets]), ...doc.projects.flatMap((p) => [p.name, p.tools.join(", "), ...p.lines]), ...doc.education, doc.languages.join(", ")].join(" ");
   checks.push(...commonChecks(text, source, substitutions, format));
   return { format, ok: !checks.some((c) => c.status === "fail"), checks, text };
 }

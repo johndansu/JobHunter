@@ -124,7 +124,7 @@ describe("likely questions", () => {
 describe("defend every claim", () => {
   const drill = claimDrill(
     {
-      name: "Ada Sample", contact: [], summary: "", skills: [], education: [], languages: [],
+      name: "Ada Sample", contact: [], summary: "", skills: [], education: [], languages: [], projects: [],
       experience: [{ title: "Customer Support Lead", employer: "Paystackish Ltd", start: "Jan 2022", end: "Present", bullets: ["Cut first-response time by 40% across 3 channels.", "Led the move from email to Zendesk."] }],
     },
     ["Zendesk"],

@@ -99,6 +99,10 @@ export function factLock(opts: { kind: "cv" | "letter"; text: string; cv: CvPars
         if (rel && end && rel > end) flags.push({ id: "anachronism", severity: "block", title: `${h.skill} came out in ${rel}, after this role ended (${end})`, why: "A tool that didn't exist yet is a common sign of an invented claim.", quote: b });
       }
     }
+    // Projects: only ones on your CV, and the tools and lines go through the checks above like any other text.
+    const masterProjects = (cv.projects ?? []).map((p) => n(p.name));
+    for (const p of doc.projects)
+      if (!masterProjects.includes(n(p.name))) flags.push({ id: "project", severity: "block", title: "A project isn't on your CV", why: "List only projects from your CV, under the same name. Interviewers ask to see them.", quote: p.name });
     const masterEdu = cv.education.map((e) => n(e.text));
     for (const e of doc.education) if (!masterEdu.includes(n(e))) flags.push({ id: "degree", severity: "block", title: "An education line differs from your CV", why: "Degrees and institutions must match your CV exactly; they're verified.", quote: e });
   } else {
@@ -116,9 +120,8 @@ export function factLock(opts: { kind: "cv" | "letter"; text: string; cv: CvPars
 export function specificity(doc: CvDoc): Flag[] {
   const ANCHOR = /\d|\b(team of|across|per (day|week|month)|daily|weekly|monthly|Q[1-4]|within|end[- ]to[- ]end|from scratch)\b/i;
   const flags: Flag[] = [];
-  for (const r of doc.experience)
-    for (const b of r.bullets)
-      if (!ANCHOR.test(b) && !findSkills(b).length)
+  for (const b of [...doc.experience.flatMap((r) => r.bullets), ...doc.projects.flatMap((p) => p.lines)])
+    if (!ANCHOR.test(b) && !findSkills(b).length)
         flags.push({ id: "vague", severity: "warn", title: "A bullet has no concrete detail", why: "Vague achievements are a recruiter tell. Add a tool, number, scope or timeframe from your own experience.", quote: b });
   return flags;
 }

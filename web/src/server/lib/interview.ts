@@ -246,6 +246,16 @@ export function claimDrill(doc: CvDoc, knownTools: string[]): Drill[] {
       out.push({ role, line: b, prompts });
     }
   }
+  for (const p of doc.projects ?? []) {
+    for (const l of p.lines) {
+      const prompts = ["Walk me through how it works, and what you built yourself.", "Can you show me the code or a demo?"];
+      const nums = l.match(/\d[\d,.]*\s?%?|\b\d+x\b/g);
+      if (nums) prompts.push(`How did you arrive at ${nums[0].trim()}?`);
+      if (p.tools.length) prompts.push(`Why ${p.tools.slice(0, 2).join(" and ")}? What would you change now?`);
+      prompts.push("Who uses it, and what did you learn from them?");
+      out.push({ role: `Project: ${p.name}`, line: l, prompts });
+    }
+  }
   return out;
 }
 

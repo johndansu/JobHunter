@@ -145,7 +145,11 @@ export function parseCvText(raw: string): CvParse {
       const name = line.replace(/^(?:(?:live|demo|github|code|website|link)\s*[·|•]?\s*)+/i, "").trim();
       const next = lines[i + 1] ?? "";
       const toolsLine = /,/.test(next) && !/[.!?]$/.test(next) && next.length < 120;
-      if (titleLike(line) && name && toolsLine) {
+      // "Project name | Tool, Tool" on one line (the layout JobHunter's own CVs use).
+      const header = line.match(/^([^|]{2,90}?)\s+\|\s+([^|]+)$/);
+      if (header && !/^[•\-*–▪●◦]/.test(line) && !/[.!?]$/.test(line)) {
+        projects.push({ name: header[1].replace(/^(?:(?:live|demo|github|code|website|link)\s*[·|•]?\s*)+/i, "").trim(), tools: header[2].split(/\s*[,;·]\s*/).map((t) => t.trim()).filter(Boolean), lines: [], quote: line });
+      } else if (titleLike(line) && name && toolsLine) {
         projects.push({ name, tools: next.split(/\s*[,;·|]\s*/).map((t) => t.trim()).filter(Boolean), lines: [], quote: `${line}\n${next}` });
         i++;
       } else if (projects.length) projects[projects.length - 1].lines.push(line.replace(/^[•\-*–▪●◦]\s*/, ""));
