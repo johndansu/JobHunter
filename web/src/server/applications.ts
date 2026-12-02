@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { db } from "./db";
-import { applicationEvents, applications, documents, jobs, outbox, postings, replyEvents, type Application, type Job } from "./db/schema";
+import { applicationEvents, applications, documents, interviews, jobs, outbox, postings, prepNotes, replyEvents, type Application, type Job } from "./db/schema";
 import { authenticityLint, factLock, specificity, type Flag } from "./lib/checks";
 import { withCvDefaults, type CvParse } from "./lib/cv";
 import { letterConsistency } from "./lib/consistency";
@@ -355,6 +355,8 @@ export async function deleteApplication(applicationId: number) {
     await tx.delete(outbox).where(eq(outbox.applicationId, applicationId)); // queued emails go too, so nothing sends later
     await tx.delete(replyEvents).where(eq(replyEvents.applicationId, applicationId));
     await tx.delete(applicationEvents).where(eq(applicationEvents.applicationId, applicationId));
+    await tx.delete(interviews).where(eq(interviews.applicationId, applicationId));
+    await tx.delete(prepNotes).where(eq(prepNotes.applicationId, applicationId));
     await tx.delete(applications).where(eq(applications.id, applicationId));
   });
 }

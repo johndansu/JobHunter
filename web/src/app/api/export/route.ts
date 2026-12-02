@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/server/db";
-import { applicationEvents, applications, contacts, documents, jobs, mailAccount, outbox, outreach, profiles, replyEvents, weeklyPlans } from "@/server/db/schema";
+import { applicationEvents, applications, contacts, documents, interviews, jobs, mailAccount, outbox, outreach, prepNotes, profiles, replyEvents, stories, weeklyPlans } from "@/server/db/schema";
 
 const csvCell = (v: unknown) => {
   const s = v instanceof Date ? v.toISOString() : v == null ? "" : String(v);
@@ -32,6 +32,7 @@ export async function GET(req: Request) {
   const [profile] = await db.select().from(profiles);
   const [account] = await db.select({ email: mailAccount.email, method: mailAccount.method, connectedAt: mailAccount.connectedAt, replyDetection: mailAccount.replyDetection }).from(mailAccount);
   const [docs, events, replies, people, notes, plans] = await Promise.all([db.select().from(documents), db.select().from(applicationEvents), db.select().from(replyEvents), db.select().from(contacts), db.select().from(outreach), db.select().from(weeklyPlans)]);
+  const [rounds, storyRows, prep] = await Promise.all([db.select().from(interviews), db.select().from(stories), db.select().from(prepNotes)]);
   const body = {
     exportedAt: new Date().toISOString(),
     profile: profile ? { data: profile.data, cv: profile.cv, linkedinComparison: profile.otherProfile } : null,
@@ -43,6 +44,9 @@ export async function GET(req: Request) {
     contacts: people.map(({ nameKey: _n, companyKey: _k, ...c }) => c),
     notes,
     weeklyPlans: plans,
+    interviews: rounds,
+    stories: storyRows,
+    interviewPrepNotes: prep,
     history: events,
   };
   return file(JSON.stringify(body, null, 2), `jobhunter-export-${day}.json`, "application/json");

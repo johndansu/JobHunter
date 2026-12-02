@@ -3,6 +3,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { timeAgo } from "@/components/bits";
 import { NO_RESPONSE_DAYS, STAGE_LABEL, followUpHint, listApplications, type Stage } from "@/server/applications";
+import { upcomingRounds } from "@/server/interviews";
+import { ROUND_LABEL, whenIn } from "@/server/lib/interview";
+import { planTimezone } from "@/server/plans";
 
 export default function ApplicationsPage() {
   return (
@@ -21,7 +24,7 @@ const GROUPS: { label: string; stages: Stage[] }[] = [
 
 async function Tracker() {
   await connection();
-  const rows = await listApplications();
+  const [rows, upcoming, tz] = await Promise.all([listApplications(), upcomingRounds(), planTimezone()]);
   const now = new Date();
   const applied = rows.filter((r) => r.app.appliedAt);
   const heard = applied.filter((r) => ["screening", "interviewing", "offer", "accepted", "declined", "rejected"].includes(r.app.stage));
@@ -31,7 +34,7 @@ async function Tracker() {
       <div>
         <h1 className="text-xl font-semibold">Applications</h1>
         <p className="text-sm text-muted">
-          Start one from any job page, or send a <Link href="/speculative" className="underline">speculative application</Link> to a company you like. &ldquo;Applied&rdquo; turns into &ldquo;No response&rdquo; after {NO_RESPONSE_DAYS} days without a change, because silence is the most common answer. Change it any time you hear back.
+          Start one from any job page, or send a <Link href="/speculative" className="underline">speculative application</Link> to a company you like. Build your interview stories once in <Link href="/stories" className="underline">Your stories</Link>. &ldquo;Applied&rdquo; turns into &ldquo;No response&rdquo; after {NO_RESPONSE_DAYS} days without a change, because silence is the most common answer. Change it any time you hear back.
         </p>
       </div>
       {applied.length ? (
@@ -59,6 +62,7 @@ async function Tracker() {
                         {r.jobStatus === "closed" && r.app.stage === "saved" ? <span className="text-bad"> · job has closed</span> : null}
                         {r.app.stage === "saved" ? <span> · {r.cvApproved ? "CV approved" : "CV not approved yet"}</span> : null}
                       </div>
+                      {upcoming.filter((u) => u.applicationId === r.app.id && u.startsAt).slice(0, 1).map((u) => <div key={u.id} className="text-xs font-medium text-accent">{ROUND_LABEL[u.kind]}: {whenIn(u.startsAt!, tz)} · <Link href={`/applications/${r.app.id}/prep`} className="underline">prepare</Link></div>)}
                       {r.emailState ? <div className="text-xs text-accent">{r.emailState}</div> : hint ? <div className="text-xs text-accent">{hint}</div> : null}
                     </div>
                   </li>

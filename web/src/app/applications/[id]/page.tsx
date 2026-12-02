@@ -13,6 +13,8 @@ import {
   stageAction,
 } from "@/app/applications/actions";
 import { EmailSection } from "./EmailSection";
+import { prepFor } from "@/server/interviews";
+import { ROUND_LABEL, whenIn } from "@/server/lib/interview";
 import { ChangeLogView, EvidenceTable, FlagList, IdentityChecklist, ReadBackView } from "@/components/apply";
 import { AiModeNote, timeAgo } from "@/components/bits";
 import { STAGES, STAGE_LABEL, docProblems, followUpHint, getApplication } from "@/server/applications";
@@ -56,6 +58,8 @@ async function Workspace({ params, searchParams }: Props) {
   const knockouts = questions.filter((q) => q.kind === "sensitive" && /Knockout/.test(q.guidance));
   const hint = followUpHint(app);
   const hidden = { name: "applicationId", value: app.id };
+  const prep = await prepFor(app.id);
+  const nextRound = prep?.rounds.find((r) => r.status === "scheduled" && r.startsAt && r.startsAt.getTime() > prep.now - 2 * 3600_000);
 
   return (
     <div className="space-y-5">
@@ -81,6 +85,10 @@ async function Workspace({ params, searchParams }: Props) {
       <AiModeNote />
       {typeof sp.error === "string" ? <p className="rounded bg-bad-soft px-3 py-2 text-sm text-bad">{sp.error}</p> : null}
       {typeof sp.ok === "string" ? <p className="rounded bg-good-soft px-3 py-2 text-sm text-good">{sp.ok}</p> : null}
+      <Link href={`/applications/${app.id}/prep`} className="block rounded-lg border border-accent/40 bg-accent-soft p-4 text-sm text-accent">
+        <span className="font-medium">Interview prep</span>
+        {nextRound?.startsAt && prep ? ` · next: ${ROUND_LABEL[nextRound.kind]}, ${whenIn(nextRound.startsAt, prep.tz)}` : prep?.rounds.length ? ` · ${prep.rounds.length} round${prep.rounds.length === 1 ? "" : "s"}` : ": likely questions, the claims on your CV, practice, and rounds"} →
+      </Link>
       {hint ? <p className="rounded bg-accent-soft px-3 py-2 text-sm text-accent">{hint}{app.channel === "web_form" ? " Reply in the thread you applied through, or the employer's portal." : ""}</p> : null}
 
       {job ? (

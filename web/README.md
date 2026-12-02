@@ -86,6 +86,15 @@ Also: speculative applications (`/speculative`), a provider-health panel, the se
 - **Weekly plan** (`/plan`, `lib/weekPlan.ts`): what, when and where for the week, in your time zone. Progress counts tailored applications (Applied with a CV approved here) and notes sent; no streaks, and past weeks can be planned or reviewed late.
 - Contacts, notes and plans are in the export and in delete-all-data.
 
+## Interview prep (Phase 5C)
+
+- **Prep page** (`/applications/[id]/prep`, `lib/interview.ts`): rounds with times in your zone and theirs, a calendar file (no attendees, nothing sent), and format tips. Adding a round moves the application to Screening or Interviewing.
+- **Likely questions**, each tied to the posting line it comes from (requirements you meet, partly meet or lack, and the posting's responsibilities) or labelled as a question most interviews ask. Notes, a linked story and how ready you feel, per question.
+- **Defend every claim**: the follow-up questions for every line on the CV you sent.
+- **Stories** (`/stories`): STAR stories that start from a real CV line, checked with the same fact lock as the CV.
+- **Practice**: a think-then-answer timer and a self-check list; nothing is recorded.
+- The employer's AI rule for interviews (assume no AI unless they allow it), a warning for long unpaid take-homes, questions you don't have to answer, and thank-you and check-in drafts you send yourself.
+
 AI is optional (decision D-16): set `AI_MODE=on` and an API key once AI features ship; until then everything runs on rules on your machine, and your CV isn't sent anywhere. After changing matching rules, run `npm run backfill:requirements`.
 
 Design decisions live in `docs/v2-decisions.md` (kept out of git).

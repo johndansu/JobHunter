@@ -18,6 +18,7 @@ import type { OtherProfile } from "../lib/consistency";
 import type { Eligibility } from "../lib/eligibility";
 import type { Checklist } from "../lib/match";
 import type { Closeness, ContactSource, NoteKind } from "../lib/contacts";
+import type { Format, RoundKind } from "../lib/interview";
 import type { SalaryInfo } from "../lib/payText";
 import type { PlanInput } from "../lib/weekPlan";
 import type { Profile } from "../lib/profile";
@@ -382,7 +383,64 @@ export const weeklyPlans = pgTable("weekly_plans", {
   updatedAt: tz("updated_at").notNull().defaultNow(),
 });
 
+/** Interview rounds for an application (AFT-01 sub-steps, AFT-07). */
+export const interviews = pgTable(
+  "interviews",
+  {
+    id: serial("id").primaryKey(),
+    applicationId: integer("application_id").notNull(),
+    kind: text("kind").$type<RoundKind>().notNull(),
+    format: text("format").$type<Format>().notNull(),
+    startsAt: tz("starts_at"), // null for a take-home with no fixed time
+    minutes: integer("minutes").notNull().default(45),
+    theirTz: text("their_tz"), // the interviewer's time zone, to show both
+    who: text("who").notNull().default(""), // names or roles you were given; nothing looked up
+    decisionBy: text("decision_by"), // YYYY-MM-DD, if they gave one
+    hours: real("hours"), // expected effort for a take-home
+    paid: boolean("paid").notNull().default(false),
+    status: text("status").notNull().default("scheduled"), // scheduled | done | cancelled
+    notes: text("notes").notNull().default(""),
+    thankYou: text("thank_you"), // your draft, sent by you
+    checkIn: text("check_in"),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("interviews_app_idx").on(t.applicationId)],
+);
+
+/** Your STAR stories, each starting from a real CV line (AFT-07). Reused across applications. */
+export const stories = pgTable("stories", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  situation: text("situation").notNull().default(""),
+  task: text("task").notNull().default(""),
+  action: text("action").notNull().default(""),
+  result: text("result").notNull().default(""),
+  sourceLine: text("source_line").notNull(),
+  sourceRole: text("source_role").notNull().default(""),
+  flags: jsonb("flags").$type<import("../lib/checks").Flag[]>().notNull().default([]),
+  createdAt: tz("created_at").notNull().defaultNow(),
+  updatedAt: tz("updated_at").notNull().defaultNow(),
+});
+
+/** Your notes against each likely question or claim, per application. */
+export const prepNotes = pgTable(
+  "prep_notes",
+  {
+    id: serial("id").primaryKey(),
+    applicationId: integer("application_id").notNull(),
+    key: text("key").notNull(),
+    answer: text("answer").notNull().default(""),
+    storyId: integer("story_id"),
+    confidence: integer("confidence"), // 1 shaky · 2 okay · 3 ready
+    practicedAt: tz("practiced_at"),
+    updatedAt: tz("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("prep_notes_app_key_uq").on(t.applicationId, t.key)],
+);
+
 export type Job = typeof jobs.$inferSelect;
+export type Interview = typeof interviews.$inferSelect;
+export type StoryRow = typeof stories.$inferSelect;
 export type Contact = typeof contacts.$inferSelect;
 export type Outreach = typeof outreach.$inferSelect;
 export type OutboxRow = typeof outbox.$inferSelect;

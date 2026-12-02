@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/server/db";
-import { applicationEvents, applications, contacts, dismissals, documents, mailAccount, matches, outbox, outreach, profiles, replyEvents, weeklyPlans } from "@/server/db/schema";
+import { applicationEvents, applications, contacts, dismissals, documents, interviews, mailAccount, matches, outbox, outreach, prepNotes, profiles, replyEvents, stories, weeklyPlans } from "@/server/db/schema";
 import { EMAIL_RE } from "@/server/lib/recipients";
 import { sendConnectionTest } from "@/server/outbox";
 import { disconnect, saveAccount, verifyAppPassword } from "@/server/mail/transport";
@@ -40,7 +40,7 @@ export async function testSendAction() {
   go("error" in r ? `error=${encodeURIComponent(r.error)}` : "ok=Test%20email%20sent%20to%20your%20own%20address.%20Check%20your%20inbox.");
 }
 
-/** Delete everything personal (AFT-13): profile, applications, documents, emails, replies, matches, contacts, notes, plans, the Gmail connection. Jobs stay. */
+/** Delete everything personal (AFT-13): profile, applications, documents, emails, replies, matches, contacts, notes, plans, interview rounds, stories, the Gmail connection. Jobs stay. */
 export async function deleteAllDataAction(formData: FormData) {
   if (String(formData.get("confirm") ?? "").trim() !== "DELETE") go("error=Type%20DELETE%20to%20confirm");
   await disconnect();
@@ -56,6 +56,9 @@ export async function deleteAllDataAction(formData: FormData) {
     await tx.delete(outreach);
     await tx.delete(contacts);
     await tx.delete(weeklyPlans);
+    await tx.delete(interviews);
+    await tx.delete(prepNotes);
+    await tx.delete(stories);
   });
   go("ok=All%20your%20personal%20data%20was%20deleted.%20Job%20listings%20are%20kept.");
 }
