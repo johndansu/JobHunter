@@ -163,7 +163,7 @@ export function parseCvText(raw: string): CvParse {
       const below: string[] = [];
       let skip = 0;
       if (src && properNoun(lines[i + 1] ?? "") && !RANGE_RE.test(lines[i + 1] ?? "") && !LOCATION_LINE.test(lines[i + 1] ?? "")) {
-        // "2021 – 2022 Industrial Attachment – Software Development" / "Lagos State Ministry of …"
+        // "2019 – 2020 Industrial Training – Software Development" / "Federal Ministry of …"
         src = `${rest} @@ ${lines[i + 1]}`;
         quote = `${line}\n${lines[i + 1]}`;
         skip = 1;
