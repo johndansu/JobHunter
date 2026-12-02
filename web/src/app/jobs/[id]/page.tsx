@@ -14,6 +14,9 @@ import { STAGE_LABEL, applicationForJob, type Stage } from "@/server/application
 import { startApplicationAction } from "@/app/applications/actions";
 import { getJob, isEmployerSource } from "@/server/queries";
 import { sourceById } from "@/server/sources";
+import { companyKey } from "@/server/lib/contacts";
+import { knownCompanyKeys } from "@/server/people";
+import { PeoplePanel } from "./PeoplePanel";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -31,7 +34,8 @@ async function JobDetail({ params, searchParams }: Props) {
   const data = await getJob(Number(id));
   if (!data) notFound();
   const { job, posts } = data;
-  const [lastChecked, match, application] = await Promise.all([checkLiveness(job.id, job.lastChecked), matchFor(job.id), applicationForJob(job.id)]);
+  const [lastChecked, match, application, known] = await Promise.all([checkLiveness(job.id, job.lastChecked), matchFor(job.id), applicationForJob(job.id), knownCompanyKeys()]);
+  const knowHere = known.get(companyKey(job.company)) ?? 0;
   const country = (typeof sp.country === "string" ? sp.country : DEFAULT_VIEWER.country).toUpperCase();
   const viewer = { country, timezone: country === DEFAULT_VIEWER.country ? DEFAULT_VIEWER.timezone : "UTC", shiftHours: DEFAULT_VIEWER.shiftHours };
   const v = verdictFor(job.eligibility, viewer);
@@ -53,6 +57,7 @@ async function JobDetail({ params, searchParams }: Props) {
           {job.employmentType ? ` · ${job.employmentType}` : ""}
         </p>
         <div className="mt-3 flex flex-wrap gap-2"><TrustChips labels={job.trust} max={8} /></div>
+        {knowHere ? <a href="#people" className="mt-2 inline-block text-sm text-accent underline">You know {knowHere} {knowHere === 1 ? "person" : "people"} at {job.company} ↓</a> : null}
 
         {job.trust.filter((l) => "quote" in l).map((l, i) => (
           <blockquote key={i} className="mt-3 border-l-2 border-warn pl-3 text-sm text-muted">
@@ -76,6 +81,7 @@ async function JobDetail({ params, searchParams }: Props) {
             <p className="mt-2 text-xs text-muted">Checks the form for knockout questions, maps the requirements to your CV, and drafts a tailored CV and letter from your own CV only.</p>
           </form>
         ) : null}
+        <PeoplePanel job={job} />
         {match ? (
           <div className="rounded-lg border border-line bg-surface p-4">
             <div className="mb-2 flex items-center justify-between">

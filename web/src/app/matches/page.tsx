@@ -6,6 +6,8 @@ import { AiModeNote, BandBadge, VerdictBadge, timeAgo } from "@/components/bits"
 import type { VerdictKind } from "@/server/lib/eligibility";
 import { CATEGORIES } from "@/server/lib/normalize";
 import { payLabel } from "@/server/lib/salary";
+import { companyKey } from "@/server/lib/contacts";
+import { knownCompanyKeys } from "@/server/people";
 import { listMatches } from "@/server/matchQueries";
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
@@ -22,7 +24,7 @@ export default function MatchesPage({ searchParams }: { searchParams: SP }) {
 async function Matches({ searchParams }: { searchParams: SP }) {
   const raw = await searchParams;
   const p = { view: one(raw.view), band: one(raw.band), category: one(raw.category), page: one(raw.page) };
-  const res = await listMatches(p);
+  const [res, known] = await Promise.all([listMatches(p), knownCompanyKeys()]);
   if (!res || (!res.profile.data.targetTitles.length && !res.profile.data.skills.length)) {
     return (
       <div className="rounded-lg border border-line bg-surface p-6">
@@ -82,6 +84,7 @@ async function Matches({ searchParams }: { searchParams: SP }) {
                   <div className="min-w-0">
                     <Link href={`/jobs/${j.id}`} className="text-base font-semibold hover:text-accent">{j.title}</Link>
                     <div className="text-sm text-muted">{j.company} · {j.category}{j.employmentType ? ` · ${j.employmentType}` : ""}</div>
+                    {known.get(companyKey(j.company)) ? <Link href={`/jobs/${j.id}#people`} className="text-xs text-accent underline">You know {known.get(companyKey(j.company))} {known.get(companyKey(j.company)) === 1 ? "person" : "people"} here</Link> : null}
                   </div>
                   <div className="flex items-center gap-2">
                     <BandBadge band={j.band} />

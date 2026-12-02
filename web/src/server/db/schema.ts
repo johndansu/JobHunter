@@ -17,7 +17,9 @@ import type { CvParse } from "../lib/cv";
 import type { OtherProfile } from "../lib/consistency";
 import type { Eligibility } from "../lib/eligibility";
 import type { Checklist } from "../lib/match";
+import type { Closeness, ContactSource, NoteKind } from "../lib/contacts";
 import type { SalaryInfo } from "../lib/payText";
+import type { PlanInput } from "../lib/weekPlan";
 import type { Profile } from "../lib/profile";
 import type { Requirements } from "../lib/requirements";
 import type { TrustLabel } from "../lib/trust";
@@ -332,7 +334,57 @@ export const replyEvents = pgTable(
   (t) => [uniqueIndex("reply_events_msg_uq").on(t.providerMessageId), index("reply_events_app_idx").on(t.applicationId)],
 );
 
+/**
+ * People the candidate knows (AFT-06), from files they exported themselves. Name, employer,
+ * role and connection date only: email addresses, phone numbers and profile links are dropped.
+ */
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    nameKey: text("name_key").notNull(), // lower-case name, for de-duplication
+    company: text("company").notNull(),
+    companyKey: text("company_key").notNull(), // lib/contacts companyKey(): whole-name employer match
+    position: text("position").notNull().default(""),
+    connectedOn: text("connected_on"), // YYYY-MM-DD
+    source: text("source").$type<ContactSource>().notNull(),
+    closeness: text("closeness").$type<Closeness>(), // set by the candidate
+    importedAt: tz("imported_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("contacts_person_uq").on(t.nameKey, t.companyKey), index("contacts_company_idx").on(t.companyKey)],
+);
+
+/** A note to someone you know about one job. Drafted here, sent by you, outside the app. At most 3 per job. */
+export const outreach = pgTable(
+  "outreach",
+  {
+    id: serial("id").primaryKey(),
+    contactId: integer("contact_id").notNull(),
+    jobId: integer("job_id").notNull(),
+    kind: text("kind").$type<NoteKind>().notNull(),
+    status: text("status").notNull().default("draft"), // draft | sent | replied | referred | declined | no_reply
+    body: text("body").notNull(),
+    flags: jsonb("flags").$type<import("../lib/checks").Flag[]>().notNull().default([]),
+    createdAt: tz("created_at").notNull().defaultNow(),
+    updatedAt: tz("updated_at").notNull().defaultNow(),
+    sentAt: tz("sent_at"),
+  },
+  (t) => [uniqueIndex("outreach_contact_job_uq").on(t.contactId, t.jobId), index("outreach_job_idx").on(t.jobId)],
+);
+
+/** One plan per week (AFT-11), keyed by the Monday that starts it in the candidate's time zone. */
+export const weeklyPlans = pgTable("weekly_plans", {
+  week: text("week").primaryKey(), // YYYY-MM-DD (a Monday)
+  plan: jsonb("plan").$type<PlanInput>().notNull(),
+  review: text("review").notNull().default(""),
+  createdAt: tz("created_at").notNull().defaultNow(),
+  updatedAt: tz("updated_at").notNull().defaultNow(),
+});
+
 export type Job = typeof jobs.$inferSelect;
+export type Contact = typeof contacts.$inferSelect;
+export type Outreach = typeof outreach.$inferSelect;
 export type OutboxRow = typeof outbox.$inferSelect;
 export type Application = typeof applications.$inferSelect;
 export type DocRow = typeof documents.$inferSelect;

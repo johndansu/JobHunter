@@ -25,6 +25,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/matches" className="hover:text-ink">My matches</Link>
               <Link href="/why-not" className="hover:text-ink">Why not me?</Link>
               <Link href="/applications" className="hover:text-ink">Applications</Link>
+              <Link href="/plan" className="hover:text-ink">Plan</Link>
+              <Link href="/people" className="hover:text-ink">People</Link>
               <Link href="/check-message" className="hover:text-ink">Check a message</Link>
               <Link href="/profile" className="hover:text-ink">Profile</Link>
               <Link href="/sources" className="hover:text-ink">Sources</Link>

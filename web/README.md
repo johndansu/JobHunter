@@ -79,6 +79,13 @@ How an email goes out (`src/server/outbox.ts`):
 
 Also: speculative applications (`/speculative`), a provider-health panel, the send log, export (JSON/CSV) and delete-all-data in Settings → Email. Set `MAIL_WORKER=off` to stop all sending.
 
+## People and weekly plan (Phase 5B)
+
+- **People** (`/people`, `lib/contacts.ts`): import LinkedIn's Connections.csv (or its export ZIP), a contacts CSV, or a .vcf file. Only name, employer, role and connection date are kept; emails, phone numbers and profile links are dropped as the file is read. Employers match on whole names only ("Meta" never matches "MetaMask"; self-employed and "Stealth" never match).
+- **On each job**: "You worked here" (from your CV and profile export) and "People you know here", ranked by similar work and how well you know them. JobHunter drafts one note per person from your CV, with the same fact lock as letters; you send it yourself and mark what happened. At most 3 notes per job, and a warning before asking the same person again within 30 days.
+- **Weekly plan** (`/plan`, `lib/weekPlan.ts`): what, when and where for the week, in your time zone. Progress counts tailored applications (Applied with a CV approved here) and notes sent; no streaks, and past weeks can be planned or reviewed late.
+- Contacts, notes and plans are in the export and in delete-all-data.
+
 AI is optional (decision D-16): set `AI_MODE=on` and an API key once AI features ship; until then everything runs on rules on your machine, and your CV isn't sent anywhere. After changing matching rules, run `npm run backfill:requirements`.
 
 Design decisions live in `docs/v2-decisions.md` (kept out of git).
