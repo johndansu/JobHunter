@@ -112,12 +112,15 @@ export async function savePrepNote(applicationId: number, key: string, o: { answ
 
 // --- Stories ----------------------------------------------------------------------------
 
-/** Every CV bullet, grouped by role: the only places a story can start from. */
+/** Every CV bullet, grouped by role, then each project's lines: the only places a story can start from. */
 export async function storySources() {
   const p = await getProfile();
   if (!p?.cv) return null;
   const cv = withCvDefaults(p.cv);
-  return cv.roles.map((r) => ({ role: [r.title, r.employer].filter(Boolean).join(" at "), lines: r.bullets }));
+  return [
+    ...cv.roles.map((r) => ({ role: [r.title, r.employer].filter(Boolean).join(" at "), lines: r.bullets })),
+    ...cv.projects.map((pr) => ({ role: `Project: ${pr.name}`, lines: pr.lines })),
+  ];
 }
 
 export async function listStories() {

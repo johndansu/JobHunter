@@ -78,6 +78,21 @@ async function ProfileView({ searchParams }: { searchParams: SP }) {
                 ))}
               </ul>
             </div>
+            {withCvDefaults(cv).projects.length ? (
+              <div>
+                <div className="font-medium">Projects found ({withCvDefaults(cv).projects.length})</div>
+                <p className="text-xs text-muted">Kept apart from your jobs, so they don&apos;t count as years of experience. Your interview stories can start from them.</p>
+                <ul className="mt-1 space-y-1">
+                  {withCvDefaults(cv).projects.map((p, i) => (
+                    <li key={i} className="rounded border border-line px-3 py-2">
+                      <span className="font-medium">{p.name}</span>
+                      {p.tools.length ? <span className="text-muted"> · {p.tools.join(", ")}</span> : null}
+                      {p.lines.map((l, k) => <div key={k} className="mt-1 text-xs text-muted">{l}</div>)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <div>
               <div className="font-medium">Skills found ({cv.skills.length})</div>
               <div className="mt-1 flex flex-wrap gap-1">

@@ -103,7 +103,7 @@ const DICT: Record<string, Entry[]> = {
     ["Employer branding"], ["Labor law", "employment law"], ["DEI", "diversity and inclusion"],
   ],
   "Legal & Compliance": [
-    ["Contract drafting", "contract review", "contracts"], ["Legal research"], ["Corporate law"], ["Intellectual property", "IP law"],
+    ["Contract drafting", "contract review", "drafting contracts", "draft contracts", "contract management"], ["Legal research"], ["Corporate law"], ["Intellectual property", "IP law"],
     ["Data privacy", "privacy law"], ["Regulatory compliance", "compliance"], ["Litigation"], ["Paralegal"], ["Commercial law"],
   ],
   "Writing, Content & Editing": [

@@ -9,8 +9,11 @@ import { canonicalSkill, findSkills } from "./skills";
 
 export type CvRole = { title: string; employer: string | null; start: string | null; end: string | null; current: boolean; months: number | null; quote: string; flags: string[]; bullets: string[] };
 export type CvContact = { name: string | null; email: string | null; phone: string | null; location: string | null; links: string[] };
+export type CvProject = { name: string; tools: string[]; lines: string[]; quote: string };
 export type CvParse = {
   roles: CvRole[];
+  /** A "Projects" section, kept apart from jobs so it never counts as work experience. */
+  projects: CvProject[];
   skills: { skill: string; quote: string }[];
   education: { text: string }[];
   languages: { language: string; level: string | null; quote: string }[];
@@ -28,7 +31,43 @@ const MONTH_RE = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:
 const DATE = `(?:${MONTH_RE}\\.?\\s+\\d{4}|\\d{1,2}\\s*/\\s*\\d{4}|\\d{4})`;
 const RANGE_RE = new RegExp(`(${DATE})\\s*(?:-|–|—|to|until)\\s*(${DATE}|present|current|now|date|ongoing)`, "i");
 
-const SECTION_RE = /^(work experience|professional experience|experience|employment history|employment|career history|work history|education|academic background|qualifications|skills|technical skills|core skills|key skills|competencies|languages|certifications|certificates|summary|profile|professional summary|projects|volunteer(ing)?|references|awards|interests)\s*:?$/i;
+const SECTION_RE = /^(?:(?:selected|key|personal|featured|relevant|side|notable|other|recent|open[- ]source)\s+)?(work experience|professional experience|relevant experience|experience|employment history|employment|career history|work history|education|academic background|qualifications|skills|technical skills|core skills|key skills|competencies|languages|certifications|certificates|licenses( (and|&) certifications)?|summary|profile|professional summary|about me|projects|portfolio|volunteer(ing)?( experience)?|references|awards|interests)\s*:?$/i;
+
+/** A line that reads like a heading, title or name, not a sentence. */
+const titleLike = (l: string) => l.length > 1 && l.length < 75 && !/[.!?;:,]$/.test(l) && /^[\p{Lu}\d]/u.test(l) && !/^[•\-*–▪●◦]/.test(l);
+/** "Northfield Mills Limited", "Federal Ministry of Digital Services", "Independent – Various Clients". */
+function properNoun(l: string): boolean {
+  const words = l.split(/[\s–—|·]+/).filter((w) => /\p{L}/u.test(w) && !/^(of|and|the|for|in|at|de|&)$/i.test(w));
+  return titleLike(l) && words.length > 0 && words.length <= 8 && words.filter((w) => /^[\p{Lu}\d]/u.test(w)).length / words.length >= 0.75;
+}
+/** "Lagos, Nigeria", "Lagos, Nigeria (Remote)", "Remote", "Hybrid – London". */
+const LOCATION_LINE = /^(?:(?:remote|hybrid|on-?site)\b[^.]{0,30}|[\p{L} .'-]{2,40},\s*[\p{L} .'-]{2,40}(?:\s*\([^)]{2,20}\))?)$/iu;
+/** Sub-headings inside a skills section ("Databases", "DevOps & Tooling"), not skills. */
+const SKILL_GROUP = /^(programming languages|languages|databases?|backend( engineering)?|frontend( engineering)?|devops( (&|and) tooling)?|tools( (&|and) technologies)?|technologies|frameworks( (&|and) libraries)?|libraries|cloud( (&|and) devops)?|engineering practices|practices|soft skills|other|methodologies|platforms|testing|mobile|design|data)$/i;
+
+/**
+ * Undo line wrapping from PDF text: a line that stops mid-sentence continues on the
+ * next one ("…deployment and" + "maintenance."). Headings and date lines are left alone.
+ */
+function unwrap(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const prev = out.at(-1);
+    const continues =
+      prev != null &&
+      !SECTION_RE.test(prev) &&
+      !RANGE_RE.test(line) &&
+      !/^[•\-*–▪●◦]/.test(line) &&
+      (/^[\p{Ll}(]/u.test(line) ||
+        /[-&/,(]$/.test(prev) ||
+        (prev.split("(").length > prev.split(")").length && /\)/.test(line)) ||
+        // A long line cut mid-sentence, continuing with a number: "…across" + "72 patterns, and …"
+        (prev.length >= 70 && /^\d/.test(line) && /[\p{Ll},]$/u.test(prev) && !titleLike(line)));
+    if (continues && !/[.!?:]$/.test(prev)) out[out.length - 1] = `${prev}${/-$/.test(prev) ? "" : " "}${line}`;
+    else out.push(line);
+  }
+  return out;
+}
 
 /** Parse "Mar 2021", "03/2021" or "2021" into a month index (months since year 0). */
 export function toMonth(d: string, isEnd: boolean): number | null {
@@ -84,10 +123,11 @@ const LEVEL_WORDS: [RegExp, string][] = [
 const LANG_NAMES = /\b(English|French|Spanish|Portuguese|German|Italian|Dutch|Arabic|Mandarin|Chinese|Japanese|Korean|Hindi|Russian|Polish|Turkish|Swahili|Yoruba|Igbo|Hausa|Amharic|Swedish|Greek|Hebrew|Ukrainian|Romanian|Tagalog|Indonesian)\b/g;
 
 export function parseCvText(raw: string): CvParse {
-  const lines = raw.replace(/\r/g, "").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const lines = unwrap(raw.replace(/\r/g, "").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean));
   const warnings: string[] = [];
   let section = "";
   const roles: CvRole[] = [];
+  const projects: CvProject[] = [];
   const education: { text: string }[] = [];
   const languages: CvParse["languages"] = [];
   const explicitSkills: { skill: string; quote: string }[] = [];
@@ -100,14 +140,47 @@ export function parseCvText(raw: string): CvParse {
       section = line.toLowerCase();
       continue;
     }
+    if (/project|portfolio/.test(section)) {
+      // "Live · GitHub Name – What it is", then a tools line, then what it does.
+      const name = line.replace(/^(?:(?:live|demo|github|code|website|link)\s*[·|•]?\s*)+/i, "").trim();
+      const next = lines[i + 1] ?? "";
+      const toolsLine = /,/.test(next) && !/[.!?]$/.test(next) && next.length < 120;
+      if (titleLike(line) && name && toolsLine) {
+        projects.push({ name, tools: next.split(/\s*[,;·|]\s*/).map((t) => t.trim()).filter(Boolean), lines: [], quote: `${line}\n${next}` });
+        i++;
+      } else if (projects.length) projects[projects.length - 1].lines.push(line.replace(/^[•\-*–▪●◦]\s*/, ""));
+      else if (titleLike(line)) projects.push({ name, tools: [], lines: [], quote: line });
+      continue;
+    }
     const range = line.match(RANGE_RE);
     if (range && !/education|academic|qualification/.test(section)) {
       const start = range[1];
       const end = range[2];
       const rest = line.replace(range[0], " ").replace(/[()]/g, " ").trim();
-      // Title/employer are on the same line, or on the line(s) just above the dates.
+      // Title/employer are on the same line, on the line(s) just above the dates, or (dates first) just below.
       let src = rest.length >= 3 ? rest : "";
       let quote = line;
+      const below: string[] = [];
+      let skip = 0;
+      if (src && properNoun(lines[i + 1] ?? "") && !RANGE_RE.test(lines[i + 1] ?? "") && !LOCATION_LINE.test(lines[i + 1] ?? "")) {
+        // "2021 – 2022 Industrial Attachment – Software Development" / "Lagos State Ministry of …"
+        src = `${rest} @@ ${lines[i + 1]}`;
+        quote = `${line}\n${lines[i + 1]}`;
+        skip = 1;
+      }
+      const aboveIsTitle = i > 0 && titleLike(lines[i - 1]) && !RANGE_RE.test(lines[i - 1]) && !SECTION_RE.test(lines[i - 1]) && !roles.some((r) => r.quote.includes(lines[i - 1]));
+      if (!src && !aboveIsTitle) {
+        // Dates first: optional location line, then the title, then the employer.
+        let j = i + 1;
+        if (LOCATION_LINE.test(lines[j] ?? "") && !SECTION_RE.test(lines[j] ?? "")) j++;
+        if (titleLike(lines[j] ?? "") && !RANGE_RE.test(lines[j]) && !SECTION_RE.test(lines[j])) {
+          below.push(lines[j]);
+          if (properNoun(lines[j + 1] ?? "") && !RANGE_RE.test(lines[j + 1]) && !SECTION_RE.test(lines[j + 1]) && !LOCATION_LINE.test(lines[j + 1])) below.push(lines[j + 1]);
+          src = below.length === 2 ? `${below[0]} @@ ${below[1]}` : below[0];
+          quote = [line, ...lines.slice(i + 1, j + below.length)].join("\n");
+          skip = j + below.length - 1 - i;
+        }
+      }
       if (!src && i > 0 && !RANGE_RE.test(lines[i - 1]) && !SECTION_RE.test(lines[i - 1])) {
         src = lines[i - 1];
         quote = `${lines[i - 1]}\n${line}`;
@@ -121,7 +194,8 @@ export function parseCvText(raw: string): CvParse {
         const at = bulletLine.get(back);
         if (at && quote.includes(lines[back])) roles[at.role].bullets[at.idx] = "";
       }
-      const { title, employer } = splitTitleEmployer(src || "Unknown role");
+      // "@@" marks a title and employer that sat on separate lines: no guessing from dashes.
+      const { title, employer } = src.includes(" @@ ") ? { title: src.split(" @@ ")[0].trim(), employer: src.split(" @@ ")[1].trim() } : splitTitleEmployer(src || "Unknown role");
       const s = toMonth(start, false);
       const e = toMonth(end, true);
       const flags: string[] = [];
@@ -134,10 +208,16 @@ export function parseCvText(raw: string): CvParse {
         months: s != null && e != null ? e - s + 1 : null,
         quote, flags, bullets: [],
       });
+      i += skip;
       continue;
     }
     if (/education|academic|qualification/.test(section) && /\b(b\.?sc|bsc|b\.?a\b|ba\b|b\.?eng|b\.?tech|bachelor|m\.?sc|msc|mba|master|ph\.?d|doctor|hnd|ond|diploma|certificate|degree|nce\b|waec|neco)\b/i.test(line)) {
       education.push({ text: line });
+      continue;
+    }
+    // The school on the line under the degree.
+    if (/education|academic|qualification/.test(section) && education.length && /\b(university|college|polytechnic|institute|school|academy)\b/i.test(line) && !education.at(-1)!.text.includes("·")) {
+      education[education.length - 1].text += ` · ${line}`;
       continue;
     }
     if (/language/.test(section) || /^languages?\s*:/i.test(line)) {
@@ -160,8 +240,9 @@ export function parseCvText(raw: string): CvParse {
     }
     if (/skill|competenc/.test(section) || /^(skills|tools|technologies)\s*:/i.test(line)) {
       for (const part of line.replace(/^(skills|tools|technologies)\s*:/i, "").split(/[,;•|·]/)) {
-        const p = part.trim();
-        if (p.length >= 2 && p.length <= 40) explicitSkills.push({ skill: canonicalSkill(p), quote: line });
+        // "Python (Advanced)" → Python; "Databases" on its own is a sub-heading, not a skill.
+        const p = part.replace(/\s*\((?:advanced|intermediate|foundational|beginner|basic|expert|proficient|working knowledge|[^)]*-\s*[^)]*)\)\s*$/i, "").trim();
+        if (p.length >= 2 && p.length <= 40 && !SKILL_GROUP.test(p)) explicitSkills.push({ skill: canonicalSkill(p), quote: line });
       }
     }
   }
@@ -196,13 +277,22 @@ export function parseCvText(raw: string): CvParse {
   const links = [...new Set([...raw.matchAll(/\b(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in|github\.com|behance\.net|dribbble\.com)\/[A-Za-z0-9_\-/.]+/gi)].map((m) => m[0]))];
   const first = lines[0] ?? "";
   const name = /^[\p{L}'.\- ]{3,60}$/u.test(first) && first.split(" ").length <= 5 && !SECTION_RE.test(first) ? first : null;
-  const location = lines.slice(1, 4).map((l) => l.split(/[·|•]/)[0].trim()).find((l) => /^[\p{L} .'-]+,\s*[\p{L} .'-]+$/u.test(l)) ?? null;
+  // "Lagos, Nigeria" on its own, or inside a contact line next to the email and phone.
+  const location =
+    lines.slice(1, 4).map((l) => l.split(/[·|•]/)[0].trim()).find((l) => /^[\p{L} .'-]+,\s*[\p{L} .'-]+$/u.test(l)) ??
+    lines
+      .slice(1, 4)
+      .map((l) => l.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\+?\d[\d\s\-().]{7,}\d|\S+\.(?:com|io|dev|app|me|net|org)\S*/g, " | "))
+      .flatMap((l) => l.split(/\s*[|·•]\s*/))
+      .map((l) => l.match(/\b(\p{Lu}[\p{L}'.-]+(?: \p{Lu}[\p{L}'.-]+)?, \p{Lu}[\p{L}'.-]+(?: \p{Lu}[\p{L}'.-]+)?)\s*$/u)?.[1] ?? null)
+      .find(Boolean) ??
+    null;
 
   // Hidden content an applicant may not know their template carries (DOC-06).
   const hidden = hiddenContent(raw);
 
   return {
-    roles, skills, education, languages, totalYears: years, seniorityGuess, warnings,
+    roles, projects, skills, education, languages, totalYears: years, seniorityGuess, warnings,
     summary: summary.length ? summary.join(" ") : null,
     contact: { name, email, phone, location, links },
     hidden,
@@ -214,6 +304,7 @@ export function withCvDefaults<T extends Partial<CvParse>>(cv: T): T & CvParse {
   return {
     ...cv,
     roles: (cv.roles ?? []).map((r) => ({ ...r, bullets: r.bullets ?? [] })),
+    projects: cv.projects ?? [],
     skills: cv.skills ?? [],
     education: cv.education ?? [],
     languages: cv.languages ?? [],
