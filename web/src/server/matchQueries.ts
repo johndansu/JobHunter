@@ -35,7 +35,7 @@ export async function listMatches(p: { view?: string; band?: string; category?: 
       .where(and(eq(jobs.status, "live"), inArray(matches.verdict, open), inArray(matches.band, ["strong", "good"]), gte(jobs.firstSeen, sql`now() - interval '1 day'`))),
     db.select({
       id: jobs.id, title: jobs.title, company: jobs.company, category: jobs.category, employmentType: jobs.employmentType,
-      engagement: jobs.engagement, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, salaryPeriod: jobs.salaryPeriod,
+      engagement: jobs.engagement, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, salaryPeriod: jobs.salaryPeriod, salaryInfo: jobs.salaryInfo,
       posted: postedExpr, firstSeen: jobs.firstSeen, band: matches.band, fit: matches.fit, verdict: matches.verdict, verdictReason: matches.verdictReason, checklist: matches.checklist,
     }).from(matches).innerJoin(jobs, eq(jobs.id, matches.jobId)).where(cond).orderBy(desc(rankExpr)).limit(MATCH_PAGE).offset((page - 1) * MATCH_PAGE),
   ]);

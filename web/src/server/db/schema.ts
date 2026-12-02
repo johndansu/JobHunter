@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   customType,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -16,6 +17,7 @@ import type { CvParse } from "../lib/cv";
 import type { OtherProfile } from "../lib/consistency";
 import type { Eligibility } from "../lib/eligibility";
 import type { Checklist } from "../lib/match";
+import type { SalaryInfo } from "../lib/payText";
 import type { Profile } from "../lib/profile";
 import type { Requirements } from "../lib/requirements";
 import type { TrustLabel } from "../lib/trust";
@@ -77,10 +79,11 @@ export const jobs = pgTable(
     descriptionHtml: text("description_html").notNull().default(""),
     descriptionText: text("description_text").notNull().default(""),
     locationText: text("location_text"),
-    salaryMin: integer("salary_min"),
-    salaryMax: integer("salary_max"),
+    salaryMin: doublePrecision("salary_min"), // exact: hourly pay has cents
+    salaryMax: doublePrecision("salary_max"),
     salaryCurrency: text("salary_currency"),
     salaryPeriod: text("salary_period"),
+    salaryInfo: jsonb("salary_info").$type<SalaryInfo>(), // set when pay was read from the text (quotes, basis)
     eligibility: jsonb("eligibility").$type<Eligibility>().notNull(),
     trust: jsonb("trust").$type<TrustLabel[]>().notNull().default([]),
     // Verdict for the default viewer (DEFAULT_COUNTRY / DEFAULT_TIMEZONE), precomputed for fast filtering.

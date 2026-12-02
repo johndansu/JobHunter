@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { OverlapText, TrustChips, VerdictBadge, daysOpen, timeAgo } from "@/components/bits";
 import { COUNTRY_CODES, countryName } from "@/server/lib/geo";
 import { CATEGORIES } from "@/server/lib/normalize";
-import { formatSalary } from "@/server/lib/salary";
+import { payLabel } from "@/server/lib/salary";
 import { categoryCounts, searchJobs, type SearchParams } from "@/server/queries";
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
@@ -124,7 +124,7 @@ async function Results({ searchParams }: { searchParams: SP }) {
         ) : (
           <ul className="space-y-3">
             {res.items.map((j) => {
-              const pay = formatSalary({ min: j.salaryMin, max: j.salaryMax, currency: j.salaryCurrency, period: j.salaryPeriod as never });
+              const pay = payLabel(j);
               const open = daysOpen(j.firstSeen, now);
               return (
                 <li key={j.id} className="rounded-lg border border-line bg-surface p-4 hover:border-accent">

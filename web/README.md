@@ -37,6 +37,7 @@ No scraping. Requests send `USER_AGENT` (default `JobHunter/2.0`) and no persona
 - **Eligibility** (`src/server/lib/eligibility.ts`): description text overrides structured fields, which override board labels; an empty location is "unclear", never worldwide. Time-zone overlap is computed on real dates (`timezone.ts`). Every verdict carries the sentence it rests on.
 - **Duplicates** (`src/server/ingest/run.ts`): the same company + title from several feeds becomes one card; the employer's own board wins; different ATS requisitions are never merged.
 - **Closed jobs**: missing from two consecutive successful board fetches, a 404/410 on re-check, or past expiry. Timeouts and server errors never close a job.
+- **Pay** (`salary.ts`, `payText.ts`): the source's pay field, exactly as given; else amounts stated in the posting's text, shown with the sentence they came from. Never converted or annualised. When the text is unclear (two currencies, an unnamed "$" in Canada, no period) the amounts stay blank and only the quote is shown. After changing the rules: `npm run backfill:pay` (dry run), then `npm run backfill:pay -- --apply`.
 - **Trust labels** (`trust.ts`): facts only ("Open 74 days", "Employer says: talent pool"). "Possible scam" only on hard triggers with the quote, ignoring employers' own anti-fraud warnings.
 
 ## Your matches (Phase 2, no-AI mode)

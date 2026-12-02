@@ -1,6 +1,7 @@
 import { buildEligibility, verdictFor, type Eligibility, type Verdict } from "../lib/eligibility";
 import { categorize, cleanTitle, employmentTypeOf, engagementOf, languageOf, seniorityOf } from "../lib/normalize";
 import { cleanHtml, htmlToText } from "../lib/text";
+import { payFromText, type SalaryInfo } from "../lib/payText";
 import { extractRequirements, type Requirements } from "../lib/requirements";
 import { trustLabels, type TrustLabel } from "../lib/trust";
 import { isEmployerSource, sourceById } from "../sources";
@@ -28,6 +29,7 @@ export type Derived = {
   salaryMax: number | null;
   salaryCurrency: string | null;
   salaryPeriod: string | null;
+  salaryInfo: SalaryInfo | null; // set when pay was read from the text, not a pay field
   eligibility: Eligibility;
   verdict: Verdict;
   trust: TrustLabel[];
@@ -49,6 +51,8 @@ export function derive(p: RawPosting): Derived {
     description: `${descriptionText}`,
   });
   const src = sourceById(p.sourceId);
+  const fromText = p.salary ? null : payFromText(descriptionText, p.locationText ?? null, eligibility.countries);
+  const salary = p.salary ?? fromText?.salary ?? null;
   return {
     title,
     company: p.company.trim(),
@@ -61,10 +65,11 @@ export function derive(p: RawPosting): Derived {
     descriptionHtml: cleanHtml(p.descriptionHtml),
     descriptionText,
     locationText: p.locationText ?? null,
-    salaryMin: p.salary?.min ?? null,
-    salaryMax: p.salary?.max ?? null,
-    salaryCurrency: p.salary?.currency ?? null,
-    salaryPeriod: p.salary?.period ?? null,
+    salaryMin: salary?.min ?? null,
+    salaryMax: salary?.max ?? null,
+    salaryCurrency: salary?.currency ?? null,
+    salaryPeriod: salary?.period ?? null,
+    salaryInfo: fromText?.info ?? null,
     eligibility,
     verdict: verdictFor(eligibility, DEFAULT_VIEWER),
     requirements: extractRequirements(title, descriptionText),
@@ -72,7 +77,7 @@ export function derive(p: RawPosting): Derived {
       text: descriptionText,
       isEmployerAts: isEmployerSource(p.sourceId),
       atsName: src?.atsName ?? null,
-      hasSalary: p.salary != null,
+      hasSalary: salary != null,
     }),
   };
 }
@@ -94,6 +99,7 @@ export function jobColumns(d: Derived) {
     salaryMax: d.salaryMax,
     salaryCurrency: d.salaryCurrency,
     salaryPeriod: d.salaryPeriod,
+    salaryInfo: d.salaryInfo,
     eligibility: d.eligibility,
     trust: d.trust,
     requirements: d.requirements,

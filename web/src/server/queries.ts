@@ -69,7 +69,7 @@ export async function searchJobs(p: SearchParams) {
     .select({
       id: jobs.id, title: jobs.title, company: jobs.company, category: jobs.category, seniority: jobs.seniority,
       employmentType: jobs.employmentType, engagement: jobs.engagement, locationText: jobs.locationText,
-      salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, salaryPeriod: jobs.salaryPeriod,
+      salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, salaryPeriod: jobs.salaryPeriod, salaryInfo: jobs.salaryInfo,
       eligibility: jobs.eligibility, trust: jobs.trust, verdict: jobs.verdict, verdictReason: jobs.verdictReason,
       verdictNote: jobs.verdictNote, overlap: jobs.overlap, canonicalSource: jobs.canonicalSource,
       posted: postedExpr, firstSeen: jobs.firstSeen, lastSeen: jobs.lastSeen,

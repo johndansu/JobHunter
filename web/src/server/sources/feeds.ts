@@ -154,8 +154,10 @@ export const remoteok: SourceAdapter = {
 type JobicyJob = {
   id: number; url: string; jobTitle: string; companyName: string; jobIndustry?: string[]; jobType?: string[];
   jobGeo?: string; jobLevel?: string; jobDescription?: string; jobExcerpt?: string; pubDate?: string;
-  annualSalaryMin?: number | string; annualSalaryMax?: number | string; salaryCurrency?: string;
+  salaryMin?: number | string; salaryMax?: number | string; salaryCurrency?: string; salaryPeriod?: string;
 };
+
+export const jobicySalary = (j: JobicyJob) => makeSalary(j.salaryMin, j.salaryMax, j.salaryCurrency, j.salaryPeriod);
 
 export const jobicy: SourceAdapter = {
   id: "jobicy",
@@ -188,7 +190,7 @@ export const jobicy: SourceAdapter = {
           categoryHints: j.jobIndustry ?? [],
           seniorityHints: j.jobLevel && j.jobLevel !== "Any" ? [j.jobLevel] : [],
           employmentType: j.jobType ?? null,
-          salary: makeSalary(j.annualSalaryMin, j.annualSalaryMax, j.salaryCurrency, "year"),
+          salary: jobicySalary(j),
           postedAt: date(j.pubDate),
           raw: j,
         })),

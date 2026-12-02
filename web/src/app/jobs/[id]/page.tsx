@@ -8,7 +8,7 @@ import { matchFor } from "@/server/matchQueries";
 import { DEFAULT_VIEWER } from "@/server/ingest/derive";
 import { verdictFor } from "@/server/lib/eligibility";
 import { countryName, REGIONS } from "@/server/lib/geo";
-import { formatSalary } from "@/server/lib/salary";
+import { payLabel } from "@/server/lib/salary";
 import { checkLiveness } from "@/server/liveness";
 import { STAGE_LABEL, applicationForJob, type Stage } from "@/server/applications";
 import { startApplicationAction } from "@/app/applications/actions";
@@ -36,7 +36,7 @@ async function JobDetail({ params, searchParams }: Props) {
   const viewer = { country, timezone: country === DEFAULT_VIEWER.country ? DEFAULT_VIEWER.timezone : "UTC", shiftHours: DEFAULT_VIEWER.shiftHours };
   const v = verdictFor(job.eligibility, viewer);
   const now = Date.now();
-  const pay = formatSalary({ min: job.salaryMin, max: job.salaryMax, currency: job.salaryCurrency, period: job.salaryPeriod as never });
+  const pay = payLabel(job);
   const open = posts.filter((p) => !p.closedAt);
   const canonical = posts.find((p) => p.id === job.canonicalPostingId) ?? posts[0];
   const e = job.eligibility;
@@ -122,6 +122,13 @@ async function JobDetail({ params, searchParams }: Props) {
             {job.repostCount > 0 ? <div>Reposted {job.repostCount}× by the same source</div> : null}
             {job.reopenedAt ? <div>Reopened {timeAgo(job.reopenedAt, now)} after closing</div> : null}
             {pay ? <div>Pay: {pay}</div> : null}
+            {job.salaryInfo ? (
+              <details>
+                <summary className="cursor-pointer">{pay ? "Read from the posting" : "The posting mentions pay, but not clearly enough to show a figure"}</summary>
+                {job.salaryInfo.quotes.map((q) => <blockquote key={q} className="mt-1 border-l-2 border-line pl-2 text-muted break-words">{q}</blockquote>)}
+                {pay && job.salaryInfo.periodInferred ? <p className="mt-1 text-muted">The posting doesn&apos;t say per year; the amount only makes sense as yearly pay.</p> : null}
+              </details>
+            ) : null}
             {job.engagement !== "unknown" ? <div>Engagement: {job.engagement === "eor" ? "through an employer of record" : job.engagement}</div> : null}
             {job.locationText ? <div>Listed location: {job.locationText}</div> : null}
           </dl>

@@ -5,7 +5,7 @@ import { ChecklistView } from "@/components/ChecklistView";
 import { AiModeNote, BandBadge, VerdictBadge, timeAgo } from "@/components/bits";
 import type { VerdictKind } from "@/server/lib/eligibility";
 import { CATEGORIES } from "@/server/lib/normalize";
-import { formatSalary } from "@/server/lib/salary";
+import { payLabel } from "@/server/lib/salary";
 import { listMatches } from "@/server/matchQueries";
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
@@ -75,7 +75,7 @@ async function Matches({ searchParams }: { searchParams: SP }) {
       ) : (
         <ul className="space-y-3">
           {res.rows.map((j) => {
-            const pay = formatSalary({ min: j.salaryMin, max: j.salaryMax, currency: j.salaryCurrency, period: j.salaryPeriod as never });
+            const pay = payLabel(j);
             return (
               <li key={j.id} className="rounded-lg border border-line bg-surface p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">

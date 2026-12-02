@@ -16,6 +16,7 @@
     "discover": "tsx scripts/discover.mts",
     "rederive": "tsx scripts/rederive.mts",
     "check:compliance": "tsx scripts/check-compliance.mts",
+    "backfill:pay": "tsx scripts/pay.mts",
     "backfill:requirements": "tsx scripts/requirements.mts"
   },
   "dependencies": {
